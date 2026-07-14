@@ -332,6 +332,7 @@
   .install-banner p { flex:1; font-size:14px; font-weight:800; color:white; }
   .install-btn { background:white; color:#FF9800; border:none; border-radius:12px; padding:8px 16px; font-size:14px; font-weight:900; cursor:pointer; }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 </head>
 <body>
 <div class="phone">
@@ -765,38 +766,33 @@
       <div class="ss-info">
         <div class="ss-ico">🖼️</div>
         <h2>Guardar la pantalla</h2>
-        <p>Puedes capturar lo que ves en el móvil y guardarlo en tus fotos.</p>
+        <p>Pulsa el botón grande y la app hace la foto automáticamente. ¡Sin tocar ningún botón del móvil!</p>
       </div>
 
-      <button class="ss-btn-big purple" onclick="doScreenshot()">
+      <button class="ss-btn-big purple" id="ss-main-btn" onclick="doScreenshot()">
         📸 Hacer captura ahora
       </button>
 
-      <div class="ss-tip">
-        💡 <strong>¿Cómo funciona?</strong><br>
-        Pulsa el botón de arriba y la app guardará una imagen de lo que ves. También puedes usar los botones físicos de tu móvil: en la mayoría de móviles es <strong>Volumen Bajar + Botón Encendido</strong> al mismo tiempo.
-      </div>
-
-      <div class="ss-gallery">
-        <h3>📁 Capturas guardadas</h3>
-        <div class="ss-grid" id="ss-grid">
-          <div class="ss-thumb" style="opacity:0.4">
-            <span>📷</span>
-            <span class="ss-thumb-label">Vacío</span>
-          </div>
-          <div class="ss-thumb" style="opacity:0.4">
-            <span>📷</span>
-            <span class="ss-thumb-label">Vacío</span>
-          </div>
-          <div class="ss-thumb" style="opacity:0.4">
-            <span>📷</span>
-            <span class="ss-thumb-label">Vacío</span>
-          </div>
+      <!-- PREVIEW DE ÚLTIMA CAPTURA -->
+      <div id="ss-preview-box" style="display:none; margin:0 16px; border-radius:18px; overflow:hidden; border:4px solid #9C27B0; position:relative;">
+        <img id="ss-preview-img" style="width:100%; display:block;" alt="Captura">
+        <div style="position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,0.6); padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:white; font-size:15px; font-weight:900;">✅ ¡Captura lista!</span>
+          <a id="ss-download-link" download="" style="background:#9C27B0; color:white; border:none; border-radius:12px; padding:10px 18px; font-size:15px; font-weight:900; cursor:pointer; text-decoration:none;">⬇️ Guardar</a>
         </div>
       </div>
 
       <div class="ss-tip">
-        ℹ️ Las capturas se guardan en la <strong>galería de tu móvil</strong> automáticamente para que las puedas encontrar siempre.
+        💡 La imagen se guarda automáticamente en tu móvil al pulsar el botón. También la puedes ver aquí abajo.
+      </div>
+
+      <div class="ss-gallery">
+        <h3>📁 Capturas de esta sesión</h3>
+        <div class="ss-grid" id="ss-grid">
+          <div class="ss-thumb" style="opacity:0.35; font-size:28px;">📷<span class="ss-thumb-label">Vacío</span></div>
+          <div class="ss-thumb" style="opacity:0.35; font-size:28px;">📷<span class="ss-thumb-label">Vacío</span></div>
+          <div class="ss-thumb" style="opacity:0.35; font-size:28px;">📷<span class="ss-thumb-label">Vacío</span></div>
+        </div>
       </div>
     </div>
   </div>
@@ -1051,41 +1047,69 @@ function ytCat(btn, query) {
 
 // ── CAPTURA DE PANTALLA ──
 async function doScreenshot() {
-  toast('📸 Guardando captura...');
+  const btn = document.getElementById('ss-main-btn');
+  btn.textContent = '⏳ Capturando...';
+  btn.disabled = true;
   try {
-    // Intentar con html2canvas si disponible, o guiar al usuario
-    if (typeof html2canvas !== 'undefined') {
-      const canvas = await html2canvas(document.querySelector('.phone'));
-      canvas.toBlob(blob => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'captura_' + Date.now() + '.png';
-        a.click();
-        addScreenshotThumb(URL.createObjectURL(blob));
-        toast('✅ ¡Captura guardada!');
-      });
-    } else {
-      // Guía para el usuario según el dispositivo
-      const ua = navigator.userAgent;
-      if (ua.match(/iPhone|iPad/)) {
-        toast('📱 iPhone: pulsa Botón Lateral + Volumen Subir');
-      } else if (ua.match(/Android/)) {
-        toast('📱 Android: pulsa Volumen Bajar + Encendido a la vez');
-      } else {
-        toast('💻 PC: usa la tecla Imprimir Pantalla o Win+Mayús+S');
-      }
+    if (typeof html2canvas === 'undefined') {
+      toast('⚠️ Cargando herramienta, espera un momento...');
+      btn.textContent = '📸 Hacer captura ahora';
+      btn.disabled = false;
+      return;
     }
+    const canvas = await html2canvas(document.querySelector('.phone'), {
+      useCORS: true,
+      allowTaint: true,
+      scale: 2,
+      backgroundColor: '#1255A8'
+    });
+    const dataURL = canvas.toDataURL('image/png');
+    const filename = 'captura_' + new Date().toISOString().slice(0,19).replace(/[:T]/g,'-') + '.png';
+
+    // Mostrar preview
+    const previewBox = document.getElementById('ss-preview-box');
+    const previewImg = document.getElementById('ss-preview-img');
+    const dlLink = document.getElementById('ss-download-link');
+    previewImg.src = dataURL;
+    dlLink.href = dataURL;
+    dlLink.download = filename;
+    previewBox.style.display = 'block';
+    previewBox.scrollIntoView({ behavior: 'smooth' });
+
+    // Descargar automáticamente
+    const a = document.createElement('a');
+    a.href = dataURL;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+
+    // Miniatura en galería
+    addScreenshotThumb(dataURL, filename);
+    toast('✅ ¡Captura guardada en tu móvil!');
   } catch(e) {
-    toast('💡 Usa los botones del móvil para capturar');
+    toast('❌ Error al capturar. Intenta de nuevo.');
+    console.error(e);
   }
+  btn.textContent = '📸 Hacer otra captura';
+  btn.disabled = false;
 }
 
-function addScreenshotThumb(url) {
+function addScreenshotThumb(dataURL, filename) {
   const grid = document.getElementById('ss-grid');
+  // Quitar placeholders vacíos si los hay
+  const empty = grid.querySelector('[style*="opacity:0.35"]');
+  if (empty) grid.removeChild(empty);
   const div = document.createElement('div');
   div.className = 'ss-thumb';
-  div.innerHTML = '<img src="' + url + '" alt="Captura"><span class="ss-thumb-label">Nueva</span>';
-  div.onclick = () => window.open(url, '_blank');
+  div.style.opacity = '1';
+  div.innerHTML = '<img src="' + dataURL + '" alt="Captura"><span class="ss-thumb-label">Nueva</span>';
+  div.onclick = () => {
+    const a = document.createElement('a');
+    a.href = dataURL;
+    a.download = filename || 'captura.png';
+    a.click();
+  };
   grid.prepend(div);
 }
 
